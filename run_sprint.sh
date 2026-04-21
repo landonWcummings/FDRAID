@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 20-minute aider sprint (default) — RAID fractal / AI-vs-human pipeline.
+# 30-minute aider sprint (default) — RAID fractal / AI-vs-human pipeline.
 # Uses LM Studio via ../aider_lmstudio.sh; override model with AIDER_LMSTUDIO_MODEL.
 
 set -euo pipefail

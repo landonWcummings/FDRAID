@@ -2,7 +2,7 @@
 """
 Aider sprint for RAID fractal detector project.
 
-- SPRINT_TOTAL_SECONDS default **1200** (20 min window for starting new episodes).
+- SPRINT_TOTAL_SECONDS default **1800** (30 min window for starting new episodes).
 - No per-episode timeout (models run to completion).
 """
 from __future__ import annotations
@@ -26,7 +26,7 @@ def log(msg: str) -> None:
 
 
 def main() -> int:
-    total = int(os.environ.get("SPRINT_TOTAL_SECONDS", "1200"))
+    total = int(os.environ.get("SPRINT_TOTAL_SECONDS", "1800"))
     min_remaining_to_start = int(os.environ.get("SPRINT_MIN_REMAINING", "0"))
 
     if not AIDER_WRAPPER.is_file():
@@ -57,17 +57,19 @@ def main() -> int:
 
         msg = f"""You are **episode {iteration}** (fresh aider context).
 
-**Time:** ~{remaining}s remain in the **20-minute start window** for new episodes (this episode is not cut off mid-run).
+**Schedule:** ~{remaining}s remain in the **30-minute start window** for new episodes (this run is not aborted mid-generation).
 
-Read **MISSION.md** and **STATE.md** (via --read). **Refactor the RAID pipeline** to match the new mission:
+Read **MISSION.md** (updated) and **STATE.md**. Priority: **validation and rigorous testing** — not just new features.
 
-1. **Call the local LLM** (LM Studio OpenAI-compatible API — see MISSION for env vars) to get **per-word perplexity or NLL**; build a **1D series** from **incremental perplexity gain/loss** between consecutive words (document the exact formula).
-2. **Design the series so higher perplexity tends to yield higher fractal dimension**: use an explicit **monotone amplitude weight** w(PPL) on the walk before Higuchi FD (MISSION explains intent).
-3. Keep **Higuchi FD** (or box-counting) on the final weighted series; **cache** LLM responses so evaluation is repeatable.
-4. **Visualize** perplexity + walk in **HTML** under `results/`; compare human vs AI snippets.
-5. **Evaluator + demo** on `data/raid_sample.jsonl` (start with a **subset** if API is slow); report accuracy; **fix JSON bool** bugs (`bool(numpy_bool)`).
+**You must:**
 
-Update **STATE.md** every episode with commands, cache location, and metrics."""
+1. **Confirm all critical values**: model id vs `/v1/models`, API parameters (e.g. max_tokens >= 1 for LM Studio), real non-null logprobs/NLL or a documented fallback with honest limitations.
+2. **Implement `scripts/sanity_check.py`** (or pytest) per MISSION — assert perplexity output is real, and `results/threshold.json` is valid JSON with threshold + human_is_higher.
+3. **Fix** broken **`results/threshold.json`**, **`PerplexityClient`** fallbacks that hide API failure, and **NumPy JSON** issues.
+4. **Run full pipeline** and save **verbatim** metrics to **`results/metrics_run.txt`** (mean FDs, threshold, accuracy, train/test sizes, seed).
+5. **Run sanity_check** after changes; document exact commands in **STATE.md**.
+
+Do not report accuracy until NLLs are verified or MISSION’s `VALIDATION.md` explains limitations."""
 
         cmd = [
             "/bin/bash",

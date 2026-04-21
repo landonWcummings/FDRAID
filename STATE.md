@@ -1,18 +1,12 @@
 # State (handoff)
 
-## Current codebase
+## Known issues the next episodes must fix / verify
 
-- Prior sprint: ASCII **cumulative-sum** walk + **Higuchi FD** (`src/fractal_analysis.py`) — **no LLM perplexity yet**.
-- **`MISSION.md` is updated**: next work must use **LM Studio** to score **per-word perplexity / ΔPPL**, **weight the series so higher PPL → higher FD**, then retrain threshold + viz + demo.
+1. **`results/threshold.json`** may be truncated or invalid — regenerate with valid JSON after a successful eval.
+2. **`PerplexityClient`**: `max_tokens=0` breaks LM Studio; **`logprobs` may be null** on `/v1/completions` — must confirm real NLLs or change API.
+3. **Default `PERPLEXITY_MODEL`** must match **`/v1/models`** (e.g. `google/gemma-4-31b`).
+4. **MISSION.md** now requires **`scripts/sanity_check.py`**, captured metrics in **`results/metrics_run.txt`**, and rigorous validation — implement and run.
 
 ## Data
 
-- `data/raid_sample.jsonl` — 4k rows (regenerate with `download_raid_sample.py` if missing).
-
-## Next episode should
-
-1. Add `src/perplexity_llm.py` (or similar) calling local OpenAI-compatible API with logprobs / NLL.  
-2. Replace or branch `text_to_series` to use **perplexity-weighted** walk; document scaling \(w(\mathrm{PPL})\).  
-3. Add disk **cache** for API results.  
-4. Fix **`results/threshold.json`**: use `bool(...)` for JSON if needed.  
-5. Re-run `python3 -m src.evaluator` on a **subset** first if full 4k is too slow.
+- `data/raid_sample.jsonl` — 4k rows if present.
