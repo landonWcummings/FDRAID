@@ -2,10 +2,10 @@
 
 ## Direction (latest)
 
-- **Perplexity / NLL source**: Switched from LM Studio API to local Hugging Face GPT-2 (`gpt2`).
-- **Implementation**: `src/perplexity_llm.py` now uses `GPT2LMHeadModel` and `GPT2Tokenizer`. 
-- **Caching**: Results are cached in `cache/gpt2_nll_cache.jsonl` using SHA-256 hashes of the input text.
-- **Pipeline**: The interface for `PerplexityClient` remains unchanged, so `src/evaluator.py`, `demo.py`, and `scripts/sanity_check.py` are compatible.
+- **Perplexity / NLL source**: Fully transitioned from LM Studio API to local Hugging Face GPT-2 (`gpt2`).
+- **Implementation**: `src/perplexity_llm.py` implements per-token Negative Log Likelihood (NLL) using `GPT2LMHeadModel`. 
+- **Caching**: Results are cached in `cache/gpt2_nll_cache.jsonl` using SHA-256 hashes of the input text to ensure repeatability and speed during evaluation.
+- **Pipeline**: The interface for `PerplexityClient` is stable; `src/evaluator.py`, `demo.py`, and `scripts/sanity_check.py` are fully wired to use this local GPT-2 implementation.
 
 ## Data
 
@@ -30,6 +30,6 @@
 ## Metrics (To be filled after running evaluator.py)
 
 - Model: `gpt2`
-- Mean Human FD: [TBD]
-- Mean AI FD: [TBD]
-- Test Accuracy: [TBD]
+- Mean Human FD: [TBD - Run src/evaluator.py]
+- Mean AI FD: [TBD - Run src/evaluator.py]
+- Test Accuracy: [TBD - Run src/evaluator.py]

@@ -10,6 +10,17 @@ class PerplexityClient:
     """
     Handles per-token perplexity (NLL) extraction using a local GPT-2 model.
     Computes Negative Log Likelihood (NLL) for each token given the preceding context.
+    
+    Formula:
+        For a sequence of tokens [t_0, t_1, ..., t_n], we compute:
+        NLL(t_i) = -log P(t_i | t_0, ..., t_{i-1})
+        
+        The resulting series is a 1D vector of length N-1 (since the first token has no context).
+    
+    BPE Boundaries:
+        This implementation operates on raw BPE tokens provided by the GPT-2 tokenizer.
+        No aggregation to word-level is performed; the fractal dimension is calculated
+        directly on the per-token NLL sequence.
     """
     def __init__(self):
         # Model selection from environment or default to 'gpt2'
