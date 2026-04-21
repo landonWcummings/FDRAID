@@ -28,7 +28,7 @@ def evaluate():
     np.random.seed(seed)
     np.random.shuffle(data)
     
-    # Use a subset for evaluation if the dataset is large, to avoid API bottlenecks
+    # Use a subset for evaluation to manage computation time on local hardware
     subset_size = 200 
     humans = [row for row in data if row['is_human']]
     ais = [row for row in data if not row['is_human']]
