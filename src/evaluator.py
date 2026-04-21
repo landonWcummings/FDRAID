@@ -1,7 +1,8 @@
 import json
 import numpy as np
 from pathlib import Path
-from src.fractal_analysis import get_text_fd
+from src.fractal_analysis import get_text_fd, nll_to_weighted_walk
+from src.perplexity_llm import PerplexityClient
 
 DATA_PATH = Path("data/raid_sample.jsonl")
 THRESHOLD_PATH = Path("results/threshold.json")
@@ -17,20 +18,35 @@ def load_data():
     return data
 
 def evaluate():
+    # Initialize LLM Client for PPL
+    ppl_client = PerplexityClient()
+    
     data = load_data()
     # Shuffle for fair split
     np.random.seed(42)
     np.random.shuffle(data)
     
-    split_idx = int(len(data) * 0.8)
-    train_set = data[:split_idx]
-    test_set = data[split_idx:]
+    # Use a subset for evaluation if the dataset is large, to avoid API bottlenecks
+    subset_size = 200 
+    humans = [row for row in data if row['is_human']]
+    ais = [row for row in data if not row['is_human']]
     
-    print(f"Evaluating on {len(data)} samples (Train: {len(train_set)}, Test: {len(test_set)})")
+    sampled_data = humans[:subset_size] + ais[:subset_size]
+    np.random.shuffle(sampled_data)
     
+    split_idx = int(len(sampled_data) * 0.8)
+    train_set = sampled_data[:split_idx]
+    test_set = sampled_data[split_idx:]
+    
+    print(f"Evaluating on {len(sampled_data)} samples (Train: {len(train_set)}, Test: {len(test_set)})")
+    
+    def calculate_ppl_fd(text):
+        nlls = ppl_client.get_per_token_nll(text)
+        return get_text_fd(text, nlls=nlls)
+
     # Calculate FD for training set to find threshold
-    human_fds = [get_text_fd(row['text']) for row in train_set if row['is_human']]
-    ai_fds = [get_text_fd(row['text']) for row in train_set if not row['is_human']]
+    human_fds = [calculate_ppl_fd(row['text']) for row in train_set if row['is_human']]
+    ai_fds = [calculate_ppl_fd(row['text']) for row in train_set if not row['is_human']]
     
     mean_human = np.mean(human_fds)
     mean_ai = np.mean(ai_fds)
@@ -44,7 +60,7 @@ def evaluate():
     # Test on held-out set
     correct = 0
     for row in test_set:
-        fd = get_text_fd(row['text'])
+        fd = calculate_ppl_fd(row['text'])
         is_human_pred = (fd > threshold) if human_is_higher else (fd < threshold)
         if is_human_pred == row['is_human']:
             correct += 1
@@ -56,7 +72,10 @@ def evaluate():
     THRESHOLD_PATH.parent.mkdir(parents=True, exist_ok=True)
     with open(THRESHOLD_PATH, 'w', encoding='utf-8') as f:
         json.dump(
-            {"threshold": float(threshold), "human_is_higher": bool(human_is_higher)},
+            {
+                "threshold": float(threshold), 
+                "human_is_higher": bool(human_is_higher)
+            },
             f,
         )
     

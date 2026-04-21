@@ -1,0 +1,78 @@
+import os
+import json
+import hashlib
+from pathlib import Path
+from typing import List, Tuple
+from openai import OpenAI
+
+class PerplexityClient:
+    """
+    Handles per-token perplexity (NLL) extraction from a local LLM via 
+    an OpenAI-compatible API (e.g., LM Studio).
+    """
+    def __init__(self):
+        self.api_base = os.environ.get("LM_STUDIO_API_BASE", "http://127.0.0.1:1234/v1")
+        self.api_key = os.environ.get("OPENAI_API_KEY", "lm-studio")
+        self.model = os.environ.get("PERPLEXITY_MODEL", "model-identifier")
+        self.cache_path = Path("cache/perplexity_cache.jsonl")
+        self.cache_path.parent.mkdir(parents=True, exist_ok=True)
+        
+        self.client = OpenAI(base_url=self.api_base, api_key=self.api_key)
+
+    def _get_text_hash(self, text: str) -> str:
+        return hashlib.sha256(text.encode('utf-8')).hexdigest()
+
+    def _load_cache(self) -> dict:
+        cache = {}
+        if self.cache_path.exists():
+            with open(self.cache_path, 'r', encoding='utf-8') as f:
+                for line in f:
+                    try:
+                        entry = json.loads(line)
+                        cache[entry['hash']] = entry['nlls']
+                    except json.JSONDecodeError:
+                        continue
+        return cache
+
+    def _save_to_cache(self, text_hash: str, nlls: List[float]):
+        with open(self.cache_path, 'a', encoding='utf-8') as f:
+            f.write(json.dumps({"hash": text_hash, "nlls": nlls}) + "\n")
+
+    def get_per_token_nll(self, text: str) -> List[float]:
+        """
+        Returns a list of Negative Log Likelihoods (NLL) for each token in the text.
+        PPL = exp(NLL).
+        """
+        if not text.strip():
+            return []
+
+        text_hash = self._get_text_hash(text)
+        cache = self._load_cache()
+        if text_hash in cache:
+            return cache[text_hash]
+
+        try:
+            # We use completions endpoint to get logprobs for the input sequence.
+            response = self.client.completions.create(
+                model=self.model,
+                prompt=text,
+                max_tokens=0, 
+                echo=True, 
+                logprobs=1
+            )
+
+            # Extract the logprob of the token that was actually present in the text
+            logprobs_data = response.choices[0].logprobs.token_logprobs
+            
+            # Filter out None values (which occur at the start or end sometimes)
+            nlls = [-lp for lp in logprobs_data if lp is not None]
+            
+            if not nlls:
+                return [0.0] * len(text.split())
+
+            self._save_to_cache(text_hash, nlls)
+            return nlls
+
+        except Exception as e:
+            print(f"API Error fetching PPL for text: {e}")
+            return [1.0] * len(text.split())

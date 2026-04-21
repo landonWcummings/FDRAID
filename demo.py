@@ -4,6 +4,7 @@ from pathlib import Path
 from src.fractal_analysis import get_text_fd
 from src.evaluator import load_data, evaluate, THRESHOLD_PATH
 from src.visualizer import generate_report
+from src.perplexity_llm import PerplexityClient
 
 def get_threshold():
     if THRESHOLD_PATH.exists():
@@ -20,7 +21,11 @@ def main():
         sys.exit(1)
     
     input_text = sys.argv[1]
-    fd = get_text_fd(input_text)
+    ppl_client = PerplexityClient()
+    
+    # Get NLLs from LLM and then calculate FD
+    nlls = ppl_client.get_per_token_nll(input_text)
+    fd = get_text_fd(input_text, nlls=nlls)
     
     try:
         threshold, human_is_higher = get_threshold()
@@ -42,7 +47,12 @@ def main():
         data = load_data()
         human_sample = next(row['text'] for row in data if row['is_human'])
         ai_sample = next(row['text'] for row in data if not row['is_human'])
-        viz_path = generate_report(human_sample, ai_sample)
+        
+        # We need NLLs for the samples to visualize them
+        h_nlls = ppl_client.get_per_token_nll(human_sample)
+        a_nlls = ppl_client.get_per_token_nll(ai_sample)
+        
+        viz_path = generate_report(human_sample, ai_sample, h_nlls, a_nlls)
         print(f"Visualization report generated: {viz_path}")
     except Exception as e:
         print(f"Could not generate visualization: {e}")
