@@ -62,7 +62,7 @@ def main() -> int:
 Read **MISSION.md** and **STATE.md** (via --read). **Refactor the RAID pipeline** to match the new mission:
 
 1. **Call the local LLM** (LM Studio OpenAI-compatible API — see MISSION for env vars) to get **per-word perplexity or NLL**; build a **1D series** from **incremental perplexity gain/loss** between consecutive words (document the exact formula).
-2. **Design the series so higher perplexity tends to yield higher fractal dimension**: use an explicit **monotone amplitude weight** \(w(\mathrm{PPL})\) on the walk before Higuchi FD (MISSION explains intent).
+2. **Design the series so higher perplexity tends to yield higher fractal dimension**: use an explicit **monotone amplitude weight** w(PPL) on the walk before Higuchi FD (MISSION explains intent).
 3. Keep **Higuchi FD** (or box-counting) on the final weighted series; **cache** LLM responses so evaluation is repeatable.
 4. **Visualize** perplexity + walk in **HTML** under `results/`; compare human vs AI snippets.
 5. **Evaluator + demo** on `data/raid_sample.jsonl` (start with a **subset** if API is slow); report accuracy; **fix JSON bool** bugs (`bool(numpy_bool)`).
