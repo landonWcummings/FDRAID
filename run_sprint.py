@@ -59,15 +59,15 @@ def main() -> int:
 
 **Time:** ~{remaining}s remain in the **20-minute start window** for new episodes (this episode is not cut off mid-run).
 
-Read **MISSION.md** and **STATE.md** (via --read). Build the RAID-based system:
+Read **MISSION.md** and **STATE.md** (via --read). **Refactor the RAID pipeline** to match the new mission:
 
-1. **Paragraph → 1D numeric series** (“the line”) — deterministic, documented.
-2. **Visualize** human vs AI examples in **HTML** under `results/` (Gemma is your coding model; the **human** opens HTML in a browser — make plots clear).
-3. **Fractal dimension** on that series (Higuchi or box-counting).
-4. **Heuristic AI vs human** decision from FD (+ optional cheap features), **evaluated** on held-out rows from `data/raid_sample.jsonl`.
-5. **Run tests** / a small eval script and record metrics; fix bugs.
+1. **Call the local LLM** (LM Studio OpenAI-compatible API — see MISSION for env vars) to get **per-word perplexity or NLL**; build a **1D series** from **incremental perplexity gain/loss** between consecutive words (document the exact formula).
+2. **Design the series so higher perplexity tends to yield higher fractal dimension**: use an explicit **monotone amplitude weight** \(w(\mathrm{PPL})\) on the walk before Higuchi FD (MISSION explains intent).
+3. Keep **Higuchi FD** (or box-counting) on the final weighted series; **cache** LLM responses so evaluation is repeatable.
+4. **Visualize** perplexity + walk in **HTML** under `results/`; compare human vs AI snippets.
+5. **Evaluator + demo** on `data/raid_sample.jsonl` (start with a **subset** if API is slow); report accuracy; **fix JSON bool** bugs (`bool(numpy_bool)`).
 
-Update **STATE.md** with: files added, exact commands (`python3 ...`), and what the next episode should do."""
+Update **STATE.md** every episode with commands, cache location, and metrics."""
 
         cmd = [
             "/bin/bash",

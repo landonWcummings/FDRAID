@@ -1,39 +1,49 @@
-# RAID → 1D line → fractal dimension → AI vs human (heuristic)
+# RAID → LLM perplexity “line” → fractal dimension → AI vs human
 
 ## Data (local)
 
-- **`data/raid_sample.jsonl`** — balanced sample from Hugging Face **`liamdugan/raid`** (train split, streamed). Each line is JSON with at least:
-  - `text` — paragraph-length body (`generation` in RAID)
-  - `is_human` — `true` if `model == "human"`, else machine-generated
-  - `model`, `domain`, `attack` — metadata
+- **`data/raid_sample.jsonl`** — balanced sample from **`liamdugan/raid`**. Fields: `text`, `is_human`, `model`, …  
+- Regenerate: `python3 download_raid_sample.py`
 
-If missing, run: `python3 download_raid_sample.py`
+## Core idea (required)
 
-## Goal
+1. **Use the local LLM** (LM Studio OpenAI-compatible API — same stack as aider: `http://127.0.0.1:1234/v1` or env) to score **per-word** (or per–space-separated token) **surprise** / **negative log-likelihood** / **perplexity** under the loaded model.  
+   - Document which endpoint you use (`/v1/chat/completions` with `logprobs` if available, or another supported LM Studio API).  
+   - Handle long paragraphs: batching, truncation policy, or sliding windows — document tradeoffs.
 
-Build a **small, testable system** that:
+2. **Build a 1D series (“the line”) from words**  
+   - At minimum include **incremental perplexity change** (or NLL change) word-to-word: e.g. \(\Delta_i = \mathrm{PPL}_i - \mathrm{PPL}_{i-1}\) or \(\Delta_i = \mathrm{NLL}_i - \mathrm{NLL}_{i-1}\).  
+   - You may combine with cumulative sums or detrending; **explain in code comments**.
 
-1. **Paragraph → 1D series (“the line”)**  
-   Turn an input paragraph into a numeric sequence (you choose the encoding: e.g. word-length walk, cumulative character code mod, rolling entropy of tokens, etc.). Document the mapping in code comments.
+3. **Tie perplexity to fractal dimension (design rule)**  
+   - **Encourage: higher perplexity → higher FD** on the constructed series.  
+   - Implement an explicit **monotone scaling** of the walk so regions/steps with **larger perplexity** swing the trajectory more (e.g. amplitude weight \(w_i\) increasing in \(\mathrm{PPL}_i\) before cumsum / before Higuchi).  
+   - State the formula in `MISSION` follow-up in `STATE.md` / module docstring.
 
-2. **Visualize**  
-   Produce **at least one** self-contained **HTML** report (preferred) or exported image under `results/` that plots example series for **human vs AI** excerpts from the sample. The human should see the difference visually.
+4. **Fractal dimension**  
+   - Higuchi (or box-counting) on the **final** 1D series derived in step 3.
 
-3. **Fractal dimension**  
-   Implement **one** standard estimator on the 1D series (e.g. **Higuchi fractal dimension** or **box-counting** on an embedded curve). Reuse a minimal numpy/scipy implementation or cite the algorithm in comments.
+5. **Classifier + eval**  
+   - Same as before: train a simple threshold (or linear rule) on FD using 80/20 split on `raid_sample.jsonl`, report test accuracy.  
+   - **Cache** expensive LLM perplexity calls (e.g. `cache/perplexity_cache.sqlite` or JSONL keyed by text hash) so `evaluate` can be re-run.
 
-4. **Classifier (heuristic)**  
-   From labeled rows in `raid_sample.jsonl`, learn simple **thresholds or a linear rule** on fractal dimension (optionally plus 1–2 cheap features) to guess **AI vs human**. Report approximate accuracy on a **held-out slice** of the JSONL (e.g. last 20% as test).
+6. **Viz**  
+   - HTML under `results/`: plot **perplexity series** and/or **weighted walk** for one human vs one AI sample; label axes.
 
-5. **End-to-end demo**  
-   A single command (e.g. `python3 -m ...` or `python3 demo.py "Your paragraph..."`) that prints **predicted label + FD + path to latest HTML viz**.
+7. **Demo**  
+   - `python3 demo.py "paragraph"` → calls LLM for perplexities, builds series, FD, prediction, refreshes viz path.
+
+## Env (suggested)
+
+- `OPENAI_API_BASE` / `LM_STUDIO_API_BASE` — LM Studio server  
+- `OPENAI_API_KEY` — dummy if unused  
+- `PERPLEXITY_MODEL` — model id as exposed by `/v1/models` (e.g. Gemma)
 
 ## Constraints
 
-- Keep dependencies light: **numpy** ok; **matplotlib** optional if HTML viz is primary.
-- **Test** on real rows from `raid_sample.jsonl`; log or plot outcomes.
-- **Update `STATE.md`** each episode with commands run, file paths, and what’s left.
+- **numpy** ok; **openai** client or **httpx** for API calls ok.  
+- **Update `STATE.md` every episode** with commands, cache paths, and accuracy.
 
 ## Reference
 
-- RAID: [liamdugan/raid](https://huggingface.co/datasets/liamdugan/raid) · [paper](https://aclanthology.org/2024.acl-long.674/)
+- RAID: [liamdugan/raid](https://huggingface.co/datasets/liamdugan/raid)

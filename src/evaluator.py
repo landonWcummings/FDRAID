@@ -55,7 +55,10 @@ def evaluate():
     # Save threshold for demo.py to use
     THRESHOLD_PATH.parent.mkdir(parents=True, exist_ok=True)
     with open(THRESHOLD_PATH, 'w', encoding='utf-8') as f:
-        json.dump({"threshold": threshold, "human_is_higher": human_is_higher}, f)
+        json.dump(
+            {"threshold": float(threshold), "human_is_higher": bool(human_is_higher)},
+            f,
+        )
     
     return threshold, human_is_higher
 
