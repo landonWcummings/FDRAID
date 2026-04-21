@@ -21,7 +21,6 @@ def load_data():
 def evaluate():
     # Initialize LLM Client for PPL
     ppl_client = PerplexityClient()
-    print(f"Evaluating using model: {ppl_client.model}")
     
     data = load_data()
     # Shuffle for fair split
@@ -34,12 +33,7 @@ def evaluate():
     humans = [row for row in data if row['is_human']]
     ais = [row for row in data if not row['is_human']]
     
-    if len(humans) < subset_size or len(ais) < subset_size:
-        print(f"Warning: Dataset smaller than subset size. Using available samples.")
-        sampled_data = humans + ais
-    else:
-        sampled_data = humans[:subset_size] + ais[:subset_size]
-        
+    sampled_data = humans[:subset_size] + ais[:subset_size]
     np.random.shuffle(sampled_data)
     
     split_idx = int(len(sampled_data) * 0.8)
@@ -53,21 +47,8 @@ def evaluate():
         return get_text_fd(text, nlls=nlls)
 
     # Calculate FD for training set to find threshold
-    human_fds = []
-    ai_fds = []
-    
-    for row in train_set:
-        try:
-            fd = calculate_ppl_fd(row['text'])
-            if row['is_human']:
-                human_fds.append(fd)
-            else:
-                ai_fds.append(fd)
-        except Exception as e:
-            print(f"Skipping sample due to error: {e}")
-
-    if not human_fds or not ai_fds:
-        raise RuntimeError("Insufficient data collected for both classes to determine threshold.")
+    human_fds = [calculate_ppl_fd(row['text']) for row in train_set if row['is_human']]
+    ai_fds = [calculate_ppl_fd(row['text']) for row in train_set if not row['is_human']]
     
     mean_human = np.mean(human_fds)
     mean_ai = np.mean(ai_fds)
@@ -80,18 +61,13 @@ def evaluate():
     
     # Test on held-out set
     correct = 0
-    test_count = 0
     for row in test_set:
-        try:
-            fd = calculate_ppl_fd(row['text'])
-            is_human_pred = (fd > threshold) if human_is_higher else (fd < threshold)
-            if is_human_pred == row['is_human']:
-                correct += 1
-            test_count += 1
-        except Exception as e:
-            print(f"Skipping test sample due to error: {e}")
+        fd = calculate_ppl_fd(row['text'])
+        is_human_pred = (fd > threshold) if human_is_higher else (fd < threshold)
+        if is_human_pred == row['is_human']:
+            correct += 1
             
-    accuracy = correct / test_count if test_count > 0 else 0
+    accuracy = correct / len(test_set)
     print(f"Test Accuracy: {accuracy:.2%}")
     
     # Save threshold for demo.py to use
@@ -109,7 +85,6 @@ def evaluate():
     with open(METRICS_PATH, 'w', encoding='utf-8') as f:
         f.write("--- Evaluation Metrics ---\n")
         f.write(f"Seed: {seed}\n")
-        f.write(f"Model: {ppl_client.model}\n")
         f.write(f"Train size: {len(train_set)}\n")
         f.write(f"Test size: {len(test_set)}\n")
         f.write(f"Mean Human FD: {float(mean_human):.4f}\n")
