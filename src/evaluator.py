@@ -4,6 +4,7 @@ from pathlib import Path
 from src.fractal_analysis import get_text_fd
 
 DATA_PATH = Path("data/raid_sample.jsonl")
+THRESHOLD_PATH = Path("results/threshold.json")
 
 def load_data():
     data = []
@@ -34,6 +35,7 @@ def evaluate():
     mean_human = np.mean(human_fds)
     mean_ai = np.mean(ai_fds)
     threshold = (mean_human + mean_ai) / 2
+    human_is_higher = mean_human > mean_ai
     
     print(f"Mean Human FD: {mean_human:.4f}")
     print(f"Mean AI FD: {mean_ai:.4f}")
@@ -43,14 +45,19 @@ def evaluate():
     correct = 0
     for row in test_set:
         fd = get_text_fd(row['text'])
-        is_human_pred = (fd > threshold) if mean_human > mean_ai else (fd < threshold)
+        is_human_pred = (fd > threshold) if human_is_higher else (fd < threshold)
         if is_human_pred == row['is_human']:
             correct += 1
             
     accuracy = correct / len(test_set)
     print(f"Test Accuracy: {accuracy:.2%}")
     
-    return threshold, mean_human > mean_ai
+    # Save threshold for demo.py to use
+    THRESHOLD_PATH.parent.mkdir(parents=True, exist_ok=True)
+    with open(THRESHOLD_PATH, 'w', encoding='utf-8') as f:
+        json.dump({"threshold": threshold, "human_is_higher": human_is_higher}, f)
+    
+    return threshold, human_is_higher
 
 if __name__ == "__main__":
     evaluate()

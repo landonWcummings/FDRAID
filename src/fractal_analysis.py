@@ -3,9 +3,15 @@ import numpy as np
 def text_to_series(text: str) -> np.ndarray:
     """
     Converts a paragraph into a 1D numeric series.
-    Mapping: Cumulative sum of (character ASCII value - mean ASCII value).
-    This creates a 'random walk' where the trajectory reflects the 
-    structural patterns of the text.
+    
+    Mapping Process:
+    1. Convert each character to its ASCII integer value.
+    2. Center the values by subtracting the mean of the sequence (removes DC offset).
+    3. Compute the cumulative sum of these centered values.
+    
+    This transforms the text into a 'random walk' trajectory. The fractal 
+    dimension of this walk captures structural complexity and regularity 
+    in the character distribution, which can differ between human and AI text.
     """
     if not text:
         return np.array([0.0])
@@ -44,15 +50,19 @@ def higuchi_fractal_dimension(X: np.ndarray, k_max: int = 10) -> float:
             if len(indices) < 2:
                 continue
             
-            diffs = np.abs(np.diff(X[indices]))
-            # Standard Higuchi normalization: L_m(k) = (sum |...|) / ((N-m)/k * k)
-            # Simplified for slope estimation:
-            l_m_k.append(np.sum(diffs) / (k * (len(indices)-1)))
+            # Sum of absolute differences between sampled points
+            length = np.sum(np.abs(np.diff(X[indices])))
+            
+            # Standard Higuchi normalization to make length independent of N and k
+            # L_m(k) = (L_m(k) * (N-1)) / (k * (number_of_intervals))
+            normalized_length = length * (N - 1) / (k * (len(indices) - 1))
+            l_m_k.append(normalized_length)
             
         if l_m_k:
             lk_values.append(np.mean(l_m_k))
         else:
-            lk_values.append(0.0)
+            # If no valid intervals were found for this k, we use a small value to avoid log(0)
+            lk_values.append(1e-9)
 
     # We want the slope of log(L(k)) vs log(1/k)
     x = np.log(1.0 / np.arange(1, k_max + 1))
