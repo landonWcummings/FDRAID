@@ -1,48 +1,39 @@
-# RAID → LLM perplexity “line” → fractal dimension → AI vs human
+# RAID → GPT-2 perplexity “line” → fractal dimension → AI vs human
 
 ## Data (local)
 
-- **`data/raid_sample.jsonl`** — balanced sample from **`liamdugan/raid`**. Fields: `text`, `is_human`, `model`, …  
+- **`data/raid_sample.jsonl`** — balanced sample from **`liamdugan/raid`**.  
 - Regenerate: `python3 download_raid_sample.py`
 
-## Core pipeline (unchanged intent)
+## Perplexity source (required): **GPT-2 locally**
 
-1. Local LLM (LM Studio OpenAI-compatible) → **per-token NLL / perplexity** (or equivalent). Document endpoint and response parsing.
-2. Paragraph → **1D series**: incremental ΔNLL (or ΔPPL) + **monotone weight** w(PPL) so **higher perplexity tends to increase FD** on the weighted walk.
+**LM Studio does not reliably expose token logprobs** for this project. Do **not** depend on OpenAI-compatible `logprobs` from LM Studio.
+
+Instead, compute per-token **negative log-likelihood (NLL)** using **Hugging Face `transformers`** with a **GPT-2** checkpoint (default **`gpt2`**; optional `GPT2_PERPLEXITY_MODEL` env e.g. `gpt2-medium`).
+
+- Load **`GPT2LMHeadModel`** + **`GPT2Tokenizer`**, encode text, run forward passes to get logits, compute **NLL of each observed token** given prior context (standard causal LM scoring).
+- Document in code: formula, handling of BPE boundaries if you aggregate to “word-level” series.
+- **Cache** computed NLL sequences to disk (e.g. `cache/gpt2_nll_cache.jsonl` keyed by text hash) so `evaluate()` is repeatable.
+
+Dependencies: `torch`, `transformers` (pin loosely in `requirements-perplexity.txt` or comment in README).
+
+## Core pipeline
+
+1. **Paragraph → per-token NLL** via **GPT-2** (above).
+2. **1D series**: incremental ΔNLL (or ΔPPL) + **monotone weight** w(PPL) so **higher perplexity tends to increase FD** on the weighted walk (same design intent as before).
 3. **Higuchi FD** on that series.
-4. Threshold classifier on FD; **80/20** eval on labeled JSONL; **cache** API results.
-5. **HTML** viz under `results/`; **`demo.py`** CLI.
+4. Threshold classifier; **80/20** eval on `raid_sample.jsonl`; save **`results/metrics_run.txt`** and valid **`results/threshold.json`**.
+5. **HTML** viz in `results/`; **`demo.py`** uses GPT-2 path for the input paragraph.
 
-## Validation & rigorous testing (required — do not skip)
+## Validation (required)
 
-You must **confirm every critical value** before claiming metrics:
+1. **`scripts/sanity_check.py`**: run from repo root (`PYTHONPATH=. python3 scripts/sanity_check.py` or `python3 -m` if you add `__main__`): assert GPT-2 returns **varying** NLLs on a fixed string; assert `threshold.json` parses.
+2. **No fake constant NLL vectors** unless a clearly named **mock** used only in tests.
+3. **Update `STATE.md`** with exact commands, `gpt2` variant, and **verbatim** metric lines.
 
-1. **API contract**  
-   - **`PERPLEXITY_MODEL`** must match an id from `GET /v1/models` (document which id you use).  
-   - LM Studio rejects **`max_tokens=0`** on completions — use **`max_tokens >= 1`** (or a documented alternative API that returns logprobs).  
-   - **Refuse to treat silent fallbacks as success**: if `logprobs` / NLL are **null** or missing, **switch endpoint** (e.g. native LM Studio REST, chat completions with logprobs, or document that logprobs are unsupported and use an approved substitute with a **clear** `results/VALIDATION.md` note).
+## Aider / LM Studio
 
-2. **Sanity checks in code**  
-   - Add **`scripts/sanity_check.py`** (or **`pytest`** tests) that:  
-     - calls the perplexity client on a **fixed short string**;  
-     - asserts NLL list is non-empty, numeric, and **not** a dummy constant vector unless explicitly in “offline demo” mode;  
-     - asserts **`results/threshold.json`** parses and contains **`threshold`** (float) and **`human_is_higher`** (boolean).
-
-3. **Metrics must be real**  
-   - Run **`python3 -m src.evaluator`** (or your entrypoint) and capture **stdout** into **`results/metrics_run.txt`** (or append to **`STATE.md`**) with **Mean Human FD**, **Mean AI FD**, **threshold**, **test accuracy**, **n train / n test**.  
-   - If you use a subset, state **exact counts** and **random seed**.
-
-4. **Artifacts**  
-   - Fix any **truncated JSON** (e.g. `threshold.json`).  
-   - **`json.dump`** must use **`bool(...)`** / **`float(...)`** for NumPy scalars.
-
-5. **Update `STATE.md`** with: confirmed model id, API path, sanity command, and **verbatim** metric lines.
-
-## Env (suggested)
-
-- `LM_STUDIO_API_BASE` — default `http://127.0.0.1:1234/v1`  
-- `OPENAI_API_KEY` — dummy if unused  
-- `PERPLEXITY_MODEL` — must match server (e.g. `google/gemma-4-31b`)
+- **Aider** may still use **LM Studio** (Gemma) only as the **coding assistant** — that is separate from **perplexity scoring**, which must be **GPT-2 in-process**.
 
 ## Reference
 

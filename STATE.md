@@ -1,12 +1,12 @@
 # State (handoff)
 
-## Known issues the next episodes must fix / verify
+## Direction (latest)
 
-1. **`results/threshold.json`** may be truncated or invalid — regenerate with valid JSON after a successful eval.
-2. **`PerplexityClient`**: `max_tokens=0` breaks LM Studio; **`logprobs` may be null** on `/v1/completions` — must confirm real NLLs or change API.
-3. **Default `PERPLEXITY_MODEL`** must match **`/v1/models`** (e.g. `google/gemma-4-31b`).
-4. **MISSION.md** now requires **`scripts/sanity_check.py`**, captured metrics in **`results/metrics_run.txt`**, and rigorous validation — implement and run.
+- **Perplexity / NLL must come from Hugging Face GPT-2** (`gpt2` or env), not LM Studio logprobs.
+- Refactor or replace `src/perplexity_llm.py` (OpenAI client) with a **local GPT-2 scorer**.
+- Keep **`src/fractal_analysis.py`** weighted walk + Higuchi; update **`evaluator.py`**, **`demo.py`**, **`sanity_check.py`**, viz.
+- Run **`evaluate()`**, write **`results/metrics_run.txt`**, fix **`threshold.json`**.
 
 ## Data
 
-- `data/raid_sample.jsonl` — 4k rows if present.
+- `data/raid_sample.jsonl` — 4k rows when present.

@@ -59,17 +59,17 @@ def main() -> int:
 
 **Schedule:** ~{remaining}s remain in the **30-minute start window** for new episodes (this run is not aborted mid-generation).
 
-Read **MISSION.md** (updated) and **STATE.md**. Priority: **validation and rigorous testing** — not just new features.
+Read **MISSION.md** and **STATE.md**. **LM Studio does not offer usable logprobs** for this pipeline — **do not rely on them.**
 
-**You must:**
+**Required work:**
 
-1. **Confirm all critical values**: model id vs `/v1/models`, API parameters (e.g. max_tokens >= 1 for LM Studio), real non-null logprobs/NLL or a documented fallback with honest limitations.
-2. **Implement `scripts/sanity_check.py`** (or pytest) per MISSION — assert perplexity output is real, and `results/threshold.json` is valid JSON with threshold + human_is_higher.
-3. **Fix** broken **`results/threshold.json`**, **`PerplexityClient`** fallbacks that hide API failure, and **NumPy JSON** issues.
-4. **Run full pipeline** and save **verbatim** metrics to **`results/metrics_run.txt`** (mean FDs, threshold, accuracy, train/test sizes, seed).
-5. **Run sanity_check** after changes; document exact commands in **STATE.md**.
+1. **Replace LM-Studio/OpenAI perplexity** with **Hugging Face GPT-2** (`gpt2` by default): load **`GPT2LMHeadModel`**, compute **per-token NLL** locally (see MISSION). Refactor **`src/perplexity_llm.py`** or add **`src/gpt2_perplexity.py`** and wire **`evaluator.py`**, **`demo.py`**, **`sanity_check.py`**.
+2. **Disk cache** for GPT-2 NLL sequences (hash keys) so eval is repeatable.
+3. **Run** `PYTHONPATH=. python3 scripts/sanity_check.py` (fix imports if needed) — must pass before claiming success.
+4. **Run evaluation**, write **`results/metrics_run.txt`** + valid **`results/threshold.json`**; use **`bool(...)`/`float(...)`** for JSON.
+5. **Update `STATE.md`** with GPT-2 variant, commands, and verbatim metrics.
 
-Do not report accuracy until NLLs are verified or MISSION’s `VALIDATION.md` explains limitations."""
+Keep fractal walk + Higuchi + threshold logic; only the **NLL source** changes to GPT-2."""
 
         cmd = [
             "/bin/bash",
