@@ -17,7 +17,14 @@ class PerplexityClient:
         self.cache_path = Path("cache/perplexity_cache.jsonl")
         self.cache_path.parent.mkdir(parents=True, exist_ok=True)
         
+        # Confirm critical values on initialization
+        print(f"[PerplexityClient] Initialized with Model: {self.model}")
+        print(f"[PerplexityClient] API Base: {self.api_base}")
+        
         self.client = OpenAI(base_url=self.api_base, api_key=self.api_key)
+        
+        # Load cache into memory once to avoid O(N^2) disk reads during evaluation
+        self._cache = self._load_cache()
 
     def _get_text_hash(self, text: str) -> str:
         return hashlib.sha256(text.encode('utf-8')).hexdigest()
@@ -35,6 +42,9 @@ class PerplexityClient:
         return cache
 
     def _save_to_cache(self, text_hash: str, nlls: List[float]):
+        # Update memory cache
+        self._cache[text_hash] = nlls
+        # Append to disk cache
         with open(self.cache_path, 'a', encoding='utf-8') as f:
             f.write(json.dumps({"hash": text_hash, "nlls": nlls}) + "\n")
 
@@ -47,9 +57,8 @@ class PerplexityClient:
             return []
 
         text_hash = self._get_text_hash(text)
-        cache = self._load_cache()
-        if text_hash in cache:
-            return cache[text_hash]
+        if text_hash in self._cache:
+            return self._cache[text_hash]
 
         try:
             # We use completions endpoint to get logprobs for the input sequence.
