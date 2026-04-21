@@ -53,26 +53,31 @@ class PerplexityClient:
 
         try:
             # We use completions endpoint to get logprobs for the input sequence.
+            # max_tokens=0 is rejected by LM Studio; using 1 as a safe minimum.
             response = self.client.completions.create(
                 model=self.model,
                 prompt=text,
-                max_tokens=0, 
+                max_tokens=1, 
                 echo=True, 
                 logprobs=1
             )
 
             # Extract the logprob of the token that was actually present in the text
+            if not response.choices or not response.choices[0].logprobs:
+                raise RuntimeError("API returned no logprobs. Ensure the model supports them.")
+
             logprobs_data = response.choices[0].logprobs.token_logprobs
             
             # Filter out None values (which occur at the start or end sometimes)
             nlls = [-lp for lp in logprobs_data if lp is not None]
             
             if not nlls:
-                return [0.0] * len(text.split())
+                raise RuntimeError("Extracted NLL list is empty.")
 
             self._save_to_cache(text_hash, nlls)
             return nlls
 
         except Exception as e:
-            print(f"API Error fetching PPL for text: {e}")
-            return [1.0] * len(text.split())
+            # Refuse to treat silent fallbacks as success. 
+            # Raise the error so it's visible in logs/sanity checks.
+            raise RuntimeError(f"API Error fetching PPL for text: {e}")
