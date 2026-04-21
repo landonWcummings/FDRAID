@@ -2,28 +2,35 @@ import os
 import json
 import hashlib
 from pathlib import Path
-from typing import List, Tuple
-from openai import OpenAI
+from typing import List
+import torch
+from transformers import GPT2LMHeadModel, GPT2Tokenizer
 
 class PerplexityClient:
     """
-    Handles per-token perplexity (NLL) extraction from a local LLM via 
-    an OpenAI-compatible API (e.g., LM Studio).
+    Handles per-token perplexity (NLL) extraction using a local GPT-2 model.
+    Computes Negative Log Likelihood (NLL) for each token given the preceding context.
     """
     def __init__(self):
-        self.api_base = os.environ.get("LM_STUDIO_API_BASE", "http://127.0.0.1:1234/v1")
-        self.api_key = os.environ.get("OPENAI_API_KEY", "lm-studio")
-        self.model = os.environ.get("PERPLEXITY_MODEL", "model-identifier")
-        self.cache_path = Path("cache/perplexity_cache.jsonl")
+        # Model selection from environment or default to 'gpt2'
+        self.model_name = os.environ.get("GPT2_PERPLEXITY_MODEL", "gpt2")
+        self.cache_path = Path("cache/gpt2_nll_cache.jsonl")
         self.cache_path.parent.mkdir(parents=True, exist_ok=True)
         
-        # Confirm critical values on initialization
-        print(f"[PerplexityClient] Initialized with Model: {self.model}")
-        print(f"[PerplexityClient] API Base: {self.api_base}")
+        print(f"[PerplexityClient] Loading local model: {self.model_name}...")
+        try:
+            self.tokenizer = GPT2Tokenizer.from_pretrained(self.model_name)
+            self.model = GPT2LMHeadModel.from_pretrained(self.model_name)
+            self.model.eval()
+            # Move to GPU if available
+            self.device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+            self.model.to(self.device)
+        except Exception as e:
+            raise RuntimeError(f"Failed to load GPT-2 model {self.model_name}: {e}")
+
+        print(f"[PerplexityClient] Initialized on device: {self.device}")
         
-        self.client = OpenAI(base_url=self.api_base, api_key=self.api_key)
-        
-        # Load cache into memory once to avoid O(N^2) disk reads during evaluation
+        # Load cache into memory
         self._cache = self._load_cache()
 
     def _get_text_hash(self, text: str) -> str:
@@ -42,16 +49,15 @@ class PerplexityClient:
         return cache
 
     def _save_to_cache(self, text_hash: str, nlls: List[float]):
-        # Update memory cache
         self._cache[text_hash] = nlls
-        # Append to disk cache
         with open(self.cache_path, 'a', encoding='utf-8') as f:
             f.write(json.dumps({"hash": text_hash, "nlls": nlls}) + "\n")
 
     def get_per_token_nll(self, text: str) -> List[float]:
         """
         Returns a list of Negative Log Likelihoods (NLL) for each token in the text.
-        PPL = exp(NLL).
+        For a sequence of N tokens, this returns N-1 values as the first token 
+        has no prior context within the string.
         """
         if not text.strip():
             return []
@@ -61,32 +67,34 @@ class PerplexityClient:
             return self._cache[text_hash]
 
         try:
-            # We use completions endpoint to get logprobs for the input sequence.
-            # max_tokens=0 is rejected by LM Studio; using 1 as a safe minimum.
-            response = self.client.completions.create(
-                model=self.model,
-                prompt=text,
-                max_tokens=1, 
-                echo=True, 
-                logprobs=1
-            )
+            # Tokenize input
+            inputs = self.tokenizer(text, return_tensors="pt").to(self.device)
+            input_ids = inputs["input_ids"]
 
-            # Extract the logprob of the token that was actually present in the text
-            if not response.choices or not response.choices[0].logprobs:
-                raise RuntimeError("API returned no logprobs. Ensure the model supports them.")
+            with torch.no_grad():
+                outputs = self.model(input_ids, labels=input_ids)
+                logits = outputs.logits
 
-            logprobs_data = response.choices[0].logprobs.token_logprobs
+            # Shift logits and labels to align prediction with target
+            # Logits at index i predict token at index i+1
+            shift_logits = logits[0, :-1, :].contiguous()
+            shift_labels = input_ids[0, 1:].contiguous()
+
+            # Compute log-softmax for the vocabulary dimension
+            log_probs = torch.nn.functional.log_softmax(shift_logits, dim=-1)
             
-            # Filter out None values (which occur at the start or end sometimes)
-            nlls = [-lp for lp in logprobs_data if lp is not None]
+            # Extract the log-probability of the actual token that occurred
+            # gather(dim=1, index=labels) picks the value at the label's index
+            token_log_probs = log_probs[range(len(shift_labels)), shift_labels]
+            
+            # NLL is -log(P)
+            nlls = (-token_log_probs).cpu().tolist()
             
             if not nlls:
-                raise RuntimeError("Extracted NLL list is empty.")
+                raise RuntimeError("Computed NLL list is empty.")
 
             self._save_to_cache(text_hash, nlls)
             return nlls
 
         except Exception as e:
-            # Refuse to treat silent fallbacks as success. 
-            # Raise the error so it's visible in logs/sanity checks.
-            raise RuntimeError(f"API Error fetching PPL for text: {e}")
+            raise RuntimeError(f"Local GPT-2 Error fetching PPL for text: {e}")
