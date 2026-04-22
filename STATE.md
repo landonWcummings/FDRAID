@@ -27,9 +27,9 @@
 4. **Verify Demo**:
    `python3 demo.py "Your sample text here"`
 
-## Metrics (To be filled after running evaluator.py)
+## Metrics (Updated from results/metrics_run.txt)
 
 - Model: `gpt2`
-- Mean Human FD: [TBD - Run src/evaluator.py]
-- Mean AI FD: [TBD - Run src/evaluator.py]
-- Test Accuracy: [TBD - Run src/evaluator.py]
+- Mean Human FD: 0.0532
+- Mean AI FD: 0.0193
+- Test Accuracy: 25.00%
