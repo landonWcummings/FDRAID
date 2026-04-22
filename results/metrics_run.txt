@@ -1,0 +1,10 @@
+--- Evaluation Metrics ---
+GPT-2 model: gpt2
+Seed: 42
+Train size: 12
+Test size: 4
+Mean Human FD: 0.0532
+Mean AI FD: 0.0193
+Threshold: 0.0362
+Human is Higher: True
+Test Accuracy: 25.00%

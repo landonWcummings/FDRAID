@@ -1,4 +1,5 @@
 data/raid_sample.jsonl
+cache/
 __pycache__/
 *.pyc
 .aider*
