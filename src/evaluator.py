@@ -1,4 +1,5 @@
 import json
+import os
 import numpy as np
 from pathlib import Path
 from src.fractal_analysis import get_text_fd, nll_to_weighted_walk
@@ -29,7 +30,7 @@ def evaluate():
     np.random.shuffle(data)
     
     # Use a subset for evaluation to manage computation time on local hardware
-    subset_size = 200 
+    subset_size = int(os.environ.get("EVAL_SUBSET_SIZE", "200"))
     humans = [row for row in data if row['is_human']]
     ais = [row for row in data if not row['is_human']]
     
@@ -84,6 +85,7 @@ def evaluate():
     # Capture verbatim metrics to results/metrics_run.txt
     with open(METRICS_PATH, 'w', encoding='utf-8') as f:
         f.write("--- Evaluation Metrics ---\n")
+        f.write(f"GPT-2 model: {ppl_client.model_name}\n")
         f.write(f"Seed: {seed}\n")
         f.write(f"Train size: {len(train_set)}\n")
         f.write(f"Test size: {len(test_set)}\n")
