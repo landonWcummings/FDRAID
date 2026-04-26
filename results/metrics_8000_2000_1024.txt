@@ -1,0 +1,36 @@
+--- Evaluation Metrics ---
+GPT-2 model: gpt2
+Seed: 42
+Split: exact train/test: 8000/2000
+Train size: 8000
+Test size: 2000
+
+[baseline]
+0.50: threshold=0.500000 accuracy=0.9530 precision=0.9819 recall=0.9230 fpr=0.0170 tp=923 tn=983 fp=17 fn=77
+fpr_1pct: threshold=0.597648 accuracy=0.9440 precision=0.9922 recall=0.8950 fpr=0.0070 tp=895 tn=993 fp=7 fn=105
+fpr_5pct: threshold=0.374121 accuracy=0.9490 precision=0.9508 recall=0.9470 fpr=0.0490 tp=947 tn=951 fp=49 fn=53
+
+[fractal]
+0.50: threshold=0.500000 accuracy=0.7045 precision=0.7745 recall=0.5770 fpr=0.1680 tp=577 tn=832 fp=168 fn=423
+fpr_1pct: threshold=0.731473 accuracy=0.6520 precision=0.9524 recall=0.3200 fpr=0.0160 tp=320 tn=984 fp=16 fn=680
+fpr_5pct: threshold=0.592343 accuracy=0.6915 precision=0.8822 recall=0.4420 fpr=0.0590 tp=442 tn=941 fp=59 fn=558
+
+[combined]
+0.50: threshold=0.500000 accuracy=0.9475 precision=0.9745 recall=0.9190 fpr=0.0240 tp=919 tn=976 fp=24 fn=81
+fpr_1pct: threshold=0.598270 accuracy=0.9420 precision=0.9922 recall=0.8910 fpr=0.0070 tp=891 tn=993 fp=7 fn=109
+fpr_5pct: threshold=0.379469 accuracy=0.9520 precision=0.9556 recall=0.9480 fpr=0.0440 tp=948 tn=956 fp=44 fn=52
+
+[combined by group @ fpr_5pct]
+attack=none: n=1354 acc=0.939 fpr=0.088 recall=0.948
+attack=upper_lower: n=291 acc=0.986 fpr=0.014 recall=0.000
+attack=whitespace: n=355 acc=0.975 fpr=0.025 recall=0.000
+decoding=greedy: n=513 acc=0.982 fpr=0.000 recall=0.982
+decoding=sampling: n=487 acc=0.912 fpr=0.000 recall=0.912
+domain=abstracts: n=2000 acc=0.952 fpr=0.044 recall=0.948
+model=gpt2: n=194 acc=1.000 fpr=0.000 recall=1.000
+model=human: n=1000 acc=0.956 fpr=0.044 recall=0.000
+model=llama-chat: n=204 acc=0.966 fpr=0.000 recall=0.966
+model=mistral: n=194 acc=0.892 fpr=0.000 recall=0.892
+model=mistral-chat: n=17 acc=0.941 fpr=0.000 recall=0.941
+model=mpt: n=198 acc=0.944 fpr=0.000 recall=0.944
+model=mpt-chat: n=193 acc=0.938 fpr=0.000 recall=0.938

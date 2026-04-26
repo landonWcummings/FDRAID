@@ -35,6 +35,7 @@ def main() -> int:
                 "model": row.get("model"),
                 "domain": row.get("domain"),
                 "attack": row.get("attack"),
+                "decoding": row.get("decoding") or row.get("decoding_strategy"),
                 "text": text,
             }
             f.write(json.dumps(rec, ensure_ascii=False) + "\n")

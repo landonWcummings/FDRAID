@@ -1,0 +1,28 @@
+--- Final Evaluation (median_p + box FD angle walk only) ---
+GPT-2 model: gpt2
+GPT2_MAX_TOKENS: 1024
+Seed: 42
+Train: n=6000 (balanced)
+Test:  n=1200 (balanced)
+
+Features:
+- median_p = exp(-median(NLL))
+- fd_box_angle_walk = box_counting_dimension(nll_to_angle_walk(NLL))
+
+Normalization:
+- z-score median_p using train mean/std
+- z-score fd_box_angle_walk using train mean/std
+
+Classifier:
+- logistic regression (src/classifier.py)
+
+Train stats: median_p mean/std = 0.183267 / 0.311059
+Train stats: box_fd mean/std = 0.899864 / 0.056201
+
+Test accuracy @0.5: 0.704167
+precision: 0.984190
+recall:    0.415000
+fpr:       0.006667
+tp/tn/fp/fn: 249/596/4/351
+
+Exported detector JSON: results/final_detector_medianp_boxfd_angle.json

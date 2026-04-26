@@ -1,18 +1,20 @@
 import sys
 import json
 from pathlib import Path
-from src.fractal_analysis import get_text_fd
+import numpy as np
+from src.classifier import LogisticModel
 from src.evaluator import load_data, evaluate, THRESHOLD_PATH
+from src.features import extract_feature_dict, vectorize_feature_dicts
+from src.fractal_analysis import get_text_fd
 from src.visualizer import generate_report
 from src.perplexity_llm import PerplexityClient
 
-def get_threshold():
+def get_detector_config():
     if THRESHOLD_PATH.exists():
         with open(THRESHOLD_PATH, 'r', encoding='utf-8') as f:
-            config = json.load(f)
-            return config["threshold"], config["human_is_higher"]
+            return json.load(f)
     
-    print("Threshold file not found. Running full evaluation to determine heuristic...")
+    print("Threshold file not found. Running evaluation to train detector...")
     return evaluate()
 
 def main():
@@ -23,22 +25,37 @@ def main():
     input_text = sys.argv[1]
     ppl_client = PerplexityClient()
     
-    # Get NLLs from LLM and then calculate FD
-    nlls = ppl_client.get_per_token_nll(input_text)
+    scores = ppl_client.get_token_scores(input_text)
+    nlls = scores["nlls"]
     fd = get_text_fd(input_text, nlls=nlls)
     
     try:
-        threshold, human_is_higher = get_threshold()
+        config = get_detector_config()
     except Exception as e:
-        print(f"Error determining threshold: {e}")
+        print(f"Error loading detector config: {e}")
         print(f"Input FD: {fd:.4f}")
         return
 
-    prediction = "Human" if (fd > threshold if human_is_higher else fd < threshold) else "AI"
+    if "model" in config:
+        model = LogisticModel.from_dict(config["model"])
+        features = extract_feature_dict(scores, include_fractal=True)
+        x, _ = vectorize_feature_dicts([features], model.feature_names)
+        probability_ai = float(model.predict_proba(x)[0])
+        threshold = float(config["primary_threshold"])
+        prediction = "AI" if probability_ai >= threshold else "Human"
+    else:
+        # Backward compatibility with prototype threshold files.
+        threshold = float(config["threshold"])
+        human_is_higher = bool(config["human_is_higher"])
+        probability_ai = np.nan
+        prediction = "Human" if (fd > threshold if human_is_higher else fd < threshold) else "AI"
     
     print("-" * 30)
     print(f"Text: {input_text[:100]}...")
     print(f"Fractal Dimension: {fd:.4f}")
+    if not np.isnan(probability_ai):
+        print(f"AI Probability: {probability_ai:.4f}")
+        print(f"Threshold: {threshold:.4f}")
     print(f"Predicted Label: {prediction}")
     print("-" * 30)
     

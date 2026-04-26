@@ -29,3 +29,14 @@
 
 ## Metrics (Verbatim from results/metrics_run.txt)
 
+--- Evaluation Metrics ---
+GPT-2 model: gpt2
+Seed: 42
+Train size: 320
+Test size: 80
+Mean Human FD: 0.0007
+Mean AI FD: 0.0393
+Threshold: 0.0200
+Human is Higher: False
+Test Accuracy: 60.00%
+

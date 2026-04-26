@@ -1,7 +1,7 @@
 import json
-import os
 from pathlib import Path
 from src.perplexity_llm import PerplexityClient
+from src.features import extract_feature_dict
 
 def test_perplexity_client():
     print("Testing PerplexityClient...")
@@ -9,7 +9,8 @@ def test_perplexity_client():
     test_text = "The quick brown fox jumps over the lazy dog."
     
     try:
-        nlls = client.get_per_token_nll(test_text)
+        scores = client.get_token_scores(test_text)
+        nlls = scores["nlls"]
         
         # Assert NLL list is non-empty
         assert len(nlls) > 0, "NLL list should not be empty"
@@ -20,10 +21,14 @@ def test_perplexity_client():
         # Check that they aren't just a constant vector of 0s or similar
         if len(nlls) > 1:
             assert len(set(nlls)) > 1, "NLLs should not be a constant vector (indicates dummy data)"
+
+        features = extract_feature_dict(scores)
+        assert "perplexity" in features, "Missing baseline perplexity feature"
+        assert "fd_higuchi_nll" in features, "Missing fractal feature"
             
-        print("✅ PerplexityClient sanity check passed.")
+        print("PerplexityClient sanity check passed.")
     except Exception as e:
-        print(f"❌ PerplexityClient sanity check failed: {e}")
+        print(f"PerplexityClient sanity check failed: {e}")
         return False
     return True
 
@@ -38,21 +43,21 @@ def test_threshold_json():
         with open(path, 'r', encoding='utf-8') as f:
             data = json.load(f)
         
-        # Assert required keys exist
-        assert "threshold" in data, "Missing 'threshold' key"
-        assert "human_is_higher" in data, "Missing 'human_is_higher' key"
-        
-        # Assert types are correct
-        assert isinstance(data["threshold"], (int, float)), "'threshold' must be a number"
-        assert isinstance(data["human_is_higher"], bool), "'human_is_higher' must be a boolean"
-        
-        # Check for placeholder values
-        if data["threshold"] == 0.0:
-            print("⚠️ Warning: threshold is 0.0, which may be a placeholder.")
+        if "model" in data:
+            assert "primary_threshold" in data, "Missing 'primary_threshold' key"
+            assert "target_fpr_thresholds" in data, "Missing FPR thresholds"
+            assert isinstance(data["primary_threshold"], (int, float)), "'primary_threshold' must be numeric"
+            assert "feature_names" in data["model"], "Missing model feature names"
+        else:
+            # Backward compatibility with the earlier prototype format.
+            assert "threshold" in data, "Missing 'threshold' key"
+            assert "human_is_higher" in data, "Missing 'human_is_higher' key"
+            assert isinstance(data["threshold"], (int, float)), "'threshold' must be a number"
+            assert isinstance(data["human_is_higher"], bool), "'human_is_higher' must be a boolean"
             
-        print("✅ threshold.json sanity check passed.")
+        print("threshold.json sanity check passed.")
     except Exception as e:
-        print(f"❌ threshold.json sanity check failed: {e}")
+        print(f"threshold.json sanity check failed: {e}")
         return False
     return True
 

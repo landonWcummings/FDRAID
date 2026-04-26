@@ -1,0 +1,22 @@
+--- median_p + FD-only logistic (no baseline stats) ---
+Model: gpt2, max_tokens=256, token_stats=False
+Seed: 42, train=1000, test=200
+Feature blocks: median_p, logit(median_p), each FD scalar + square + median_p*FD (8 FDs)
+Chosen hparams (train-only): lr=0.12, epochs=4000, l2=0.005
+Train accuracy: 0.8510
+Test accuracy: 0.8100
+
+Top |weights| (standardized space):
+  logit_median_p: -2.1548
+  fd_higuchi_weighted_walk: -1.7605
+  median_x_fd_katz_nll: +1.7567
+  median_x_fd_higuchi_nll: +1.0312
+  median_x_roughness_slope: -0.9987
+  median_p: +0.9475
+  median_x_fd_box_angle_walk: +0.9217
+  median_x_fd_box_graph: +0.9139
+  fd_higuchi_weighted_walk_sq: -0.8666
+  fd_katz_nll: -0.6851
+  fd_box_graph: -0.6533
+  median_x_fd_katz_weighted_walk: +0.5911
+  bias: +0.9997

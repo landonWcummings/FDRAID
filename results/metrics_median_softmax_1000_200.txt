@@ -1,0 +1,9 @@
+--- Median softmax probability (GPT-2) ---
+Model: gpt2
+max_tokens: 256
+Seed: 42
+Train size: 1000 (human median_p=0.041654, AI median_p=0.107750)
+Test size: 200 (human median_p=0.041006, AI median_p=0.087081)
+Rule: predict AI if median_p >= 0.07555413
+Train accuracy (threshold fit on train): 0.7480
+Test accuracy: 0.7500

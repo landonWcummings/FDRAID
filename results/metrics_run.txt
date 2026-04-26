@@ -1,10 +1,25 @@
 --- Evaluation Metrics ---
 GPT-2 model: gpt2
 Seed: 42
-Train size: 12
-Test size: 4
-Mean Human FD: 0.0532
-Mean AI FD: 0.0193
-Threshold: 0.0362
-Human is Higher: True
-Test Accuracy: 25.00%
+Per-class sample size: 4
+Train size: 6
+Test size: 2
+
+[baseline]
+0.50: threshold=0.500000 accuracy=1.0000 precision=1.0000 recall=1.0000 fpr=0.0000 tp=1 tn=1 fp=0 fn=0
+fpr_1pct: threshold=0.010545 accuracy=0.5000 precision=0.5000 recall=1.0000 fpr=1.0000 tp=1 tn=0 fp=1 fn=0
+fpr_5pct: threshold=0.010545 accuracy=0.5000 precision=0.5000 recall=1.0000 fpr=1.0000 tp=1 tn=0 fp=1 fn=0
+
+[fractal]
+0.50: threshold=0.500000 accuracy=0.5000 precision=0.0000 recall=0.0000 fpr=0.0000 tp=0 tn=1 fp=0 fn=1
+fpr_1pct: threshold=0.067608 accuracy=1.0000 precision=1.0000 recall=1.0000 fpr=0.0000 tp=1 tn=1 fp=0 fn=0
+fpr_5pct: threshold=0.067608 accuracy=1.0000 precision=1.0000 recall=1.0000 fpr=0.0000 tp=1 tn=1 fp=0 fn=0
+
+[combined]
+0.50: threshold=0.500000 accuracy=1.0000 precision=1.0000 recall=1.0000 fpr=0.0000 tp=1 tn=1 fp=0 fn=0
+fpr_1pct: threshold=0.007911 accuracy=1.0000 precision=1.0000 recall=1.0000 fpr=0.0000 tp=1 tn=1 fp=0 fn=0
+fpr_5pct: threshold=0.007911 accuracy=1.0000 precision=1.0000 recall=1.0000 fpr=0.0000 tp=1 tn=1 fp=0 fn=0
+
+[combined by group @ fpr_5pct]
+attack=none: n=2 acc=1.000 fpr=0.000 recall=1.000
+domain=abstracts: n=2 acc=1.000 fpr=0.000 recall=1.000

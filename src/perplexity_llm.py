@@ -2,7 +2,7 @@ import os
 import json
 import hashlib
 from pathlib import Path
-from typing import List
+from typing import Dict, List
 import torch
 from transformers import GPT2LMHeadModel, GPT2Tokenizer
 
@@ -25,6 +25,8 @@ class PerplexityClient:
     def __init__(self):
         # Model selection from environment or default to 'gpt2'
         self.model_name = os.environ.get("GPT2_PERPLEXITY_MODEL", "gpt2")
+        self.max_tokens = int(os.environ.get("GPT2_MAX_TOKENS", "768"))
+        self.compute_token_stats = os.environ.get("GPT2_TOKEN_STATS", "1") != "0"
         self.cache_path = Path("cache/gpt2_nll_cache.jsonl")
         self.cache_path.parent.mkdir(parents=True, exist_ok=True)
         
@@ -45,7 +47,8 @@ class PerplexityClient:
         self._cache = self._load_cache()
 
     def _get_text_hash(self, text: str) -> str:
-        return hashlib.sha256(text.encode('utf-8')).hexdigest()
+        payload = f"{self.model_name}\0{self.max_tokens}\0{text}"
+        return hashlib.sha256(payload.encode('utf-8')).hexdigest()
 
     def _load_cache(self) -> dict:
         cache = {}
@@ -54,15 +57,30 @@ class PerplexityClient:
                 for line in f:
                     try:
                         entry = json.loads(line)
-                        cache[entry['hash']] = entry['nlls']
+                        if "hash" not in entry:
+                            continue
+                        if "scores" in entry:
+                            cache[entry["hash"]] = entry["scores"]
+                        elif "nlls" in entry:
+                            cache[entry["hash"]] = {"nlls": entry["nlls"]}
                     except json.JSONDecodeError:
                         continue
         return cache
 
-    def _save_to_cache(self, text_hash: str, nlls: List[float]):
-        self._cache[text_hash] = nlls
+    def _save_to_cache(self, text_hash: str, scores: Dict[str, List[float]]):
+        self._cache[text_hash] = scores
         with open(self.cache_path, 'a', encoding='utf-8') as f:
-            f.write(json.dumps({"hash": text_hash, "nlls": nlls}) + "\n")
+            f.write(
+                json.dumps(
+                    {
+                        "hash": text_hash,
+                        "model": self.model_name,
+                        "max_tokens": self.max_tokens,
+                        "scores": scores,
+                    }
+                )
+                + "\n"
+            )
 
     def get_per_token_nll(self, text: str) -> List[float]:
         """
@@ -73,17 +91,31 @@ class PerplexityClient:
         if not text.strip():
             return []
 
+        return self.get_token_scores(text)["nlls"]
+
+    def get_token_scores(self, text: str) -> Dict[str, List[float]]:
+        """Return per-token NLL plus GPT-2 rank/entropy features when enabled."""
+        if not text.strip():
+            return {"nlls": [], "ranks": [], "entropies": [], "tokens": []}
+
         text_hash = self._get_text_hash(text)
-        if text_hash in self._cache:
-            return self._cache[text_hash]
+        cached = self._cache.get(text_hash)
+        if cached and "nlls" in cached:
+            if not self.compute_token_stats or ("ranks" in cached and "entropies" in cached):
+                return cached
 
         try:
             # Tokenize input
-            inputs = self.tokenizer(text, return_tensors="pt").to(self.device)
+            inputs = self.tokenizer(
+                text,
+                return_tensors="pt",
+                truncation=True,
+                max_length=self.max_tokens,
+            ).to(self.device)
             input_ids = inputs["input_ids"]
 
             with torch.no_grad():
-                outputs = self.model(input_ids, labels=input_ids)
+                outputs = self.model(input_ids)
                 logits = outputs.logits
 
             # Shift logits and labels to align prediction with target
@@ -100,12 +132,25 @@ class PerplexityClient:
             
             # NLL is -log(P)
             nlls = (-token_log_probs).cpu().tolist()
+
+            scores: Dict[str, List[float]] = {
+                "nlls": [float(x) for x in nlls],
+                "tokens": self.tokenizer.convert_ids_to_tokens(shift_labels.cpu().tolist()),
+            }
+
+            if self.compute_token_stats:
+                actual_logits = shift_logits[range(len(shift_labels)), shift_labels].unsqueeze(1)
+                ranks = (shift_logits > actual_logits).sum(dim=1) + 1
+                probs = torch.softmax(shift_logits, dim=-1)
+                entropies = -(probs * log_probs).sum(dim=-1)
+                scores["ranks"] = [int(x) for x in ranks.cpu().tolist()]
+                scores["entropies"] = [float(x) for x in entropies.cpu().tolist()]
             
             if not nlls:
                 raise RuntimeError("Computed NLL list is empty.")
 
-            self._save_to_cache(text_hash, nlls)
-            return nlls
+            self._save_to_cache(text_hash, scores)
+            return scores
 
         except Exception as e:
             raise RuntimeError(f"Local GPT-2 Error fetching PPL for text: {e}")

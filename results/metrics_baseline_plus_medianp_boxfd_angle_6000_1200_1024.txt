@@ -1,0 +1,13 @@
+--- Evaluation (baseline stats + median_p + fd_box_angle_walk) ---
+GPT-2 model: gpt2
+GPT2_MAX_TOKENS: 1024
+Seed: 42
+Train: n=6000
+Test:  n=1200
+Feature count: 46
+
+Test accuracy @0.5: 0.951667
+precision: 0.973776
+recall:    0.928333
+fpr:       0.025000
+tp/tn/fp/fn: 557/585/15/43

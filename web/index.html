@@ -1,0 +1,300 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>FDRAID Detector Demo</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.6/dist/chart.umd.min.js"></script>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #0b1020;
+        --panel: #121a33;
+        --text: #e8ecff;
+        --muted: #a7b0d6;
+        --accent: #6ea8fe;
+        --danger: #ff6b6b;
+        --ok: #51cf66;
+      }
+      body {
+        margin: 0;
+        font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial;
+        background: radial-gradient(1200px 800px at 20% 0%, #1b2550, var(--bg));
+        color: var(--text);
+      }
+      header {
+        padding: 28px 20px 10px;
+        max-width: 1100px;
+        margin: 0 auto;
+      }
+      h1 {
+        margin: 0 0 8px;
+        font-size: 28px;
+        letter-spacing: 0.2px;
+      }
+      p.lead {
+        margin: 0;
+        color: var(--muted);
+        max-width: 900px;
+        line-height: 1.5;
+      }
+      main {
+        max-width: 1100px;
+        margin: 0 auto;
+        padding: 10px 20px 40px;
+        display: grid;
+        gap: 16px;
+      }
+      .panel {
+        background: color-mix(in srgb, var(--panel) 86%, transparent);
+        border: 1px solid color-mix(in srgb, white 10%, transparent);
+        border-radius: 14px;
+        padding: 14px;
+        box-shadow: 0 18px 60px rgba(0, 0, 0, 0.35);
+      }
+      textarea {
+        width: 100%;
+        min-height: 180px;
+        resize: vertical;
+        border-radius: 12px;
+        border: 1px solid color-mix(in srgb, white 14%, transparent);
+        background: rgba(0, 0, 0, 0.25);
+        color: var(--text);
+        padding: 12px;
+        font-size: 14px;
+        line-height: 1.45;
+        outline: none;
+      }
+      .row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        align-items: center;
+        justify-content: space-between;
+        margin-top: 10px;
+      }
+      button {
+        border: 0;
+        border-radius: 12px;
+        padding: 10px 14px;
+        font-weight: 600;
+        cursor: pointer;
+        background: linear-gradient(135deg, #7c9cff, #4dabf7);
+        color: #0b1020;
+      }
+      button:disabled {
+        opacity: 0.55;
+        cursor: not-allowed;
+      }
+      .pill {
+        display: inline-flex;
+        gap: 8px;
+        align-items: center;
+        padding: 8px 10px;
+        border-radius: 999px;
+        border: 1px solid color-mix(in srgb, white 12%, transparent);
+        color: var(--muted);
+        font-size: 13px;
+      }
+      .result {
+        display: grid;
+        gap: 10px;
+      }
+      .big {
+        font-size: 34px;
+        font-weight: 800;
+        letter-spacing: 0.4px;
+      }
+      .sub {
+        color: var(--muted);
+        font-size: 14px;
+        line-height: 1.5;
+      }
+      .charts {
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 12px;
+      }
+      @media (min-width: 980px) {
+        .charts {
+          grid-template-columns: 1fr 1fr;
+        }
+      }
+      canvas {
+        width: 100% !important;
+        height: 320px !important;
+      }
+      .error {
+        color: var(--danger);
+        white-space: pre-wrap;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>FDRAID detector demo</h1>
+      <p class="lead">
+        This page calls a local server that loads GPT-2, scores each token, plots global z-scored surprisal, draws the
+        angle-walk geometry used for box FD, and runs the trained logistic model (baseline stats + median p + angle box
+        FD).
+      </p>
+    </header>
+    <main>
+      <section class="panel">
+        <label for="text" style="display: block; margin-bottom: 8px; color: var(--muted)">Paste text</label>
+        <textarea id="text" placeholder="Paste a paragraph (longer text gives more stable geometry)..."></textarea>
+        <div class="row">
+          <button id="run">Analyze</button>
+          <div class="pill" id="status">Idle</div>
+        </div>
+        <div id="err" class="error" style="margin-top: 10px"></div>
+      </section>
+
+      <section class="panel result" id="result" style="display: none">
+        <div>
+          <div class="big" id="label"></div>
+          <div class="sub" id="prob"></div>
+        </div>
+        <div class="sub" id="meta"></div>
+      </section>
+
+      <section class="panel charts" id="charts" style="display: none">
+        <div>
+          <div class="sub" style="margin-bottom: 8px">Token index vs global z-scored NLL (train-fitted mean/std)</div>
+          <canvas id="chartNll"></canvas>
+        </div>
+        <div>
+          <div class="sub" style="margin-bottom: 8px">Angle-walk geometry (x,y) built from token NLL dynamics</div>
+          <canvas id="chartGeom"></canvas>
+        </div>
+      </section>
+    </main>
+
+    <script>
+      let chartNll = null;
+      let chartGeom = null;
+
+      function destroyChart(c) {
+        if (c) {
+          c.destroy();
+        }
+      }
+
+      async function runAnalyze() {
+        const text = document.getElementById("text").value || "";
+        const btn = document.getElementById("run");
+        const status = document.getElementById("status");
+        const err = document.getElementById("err");
+        const result = document.getElementById("result");
+        const charts = document.getElementById("charts");
+
+        err.textContent = "";
+        result.style.display = "none";
+        charts.style.display = "none";
+
+        btn.disabled = true;
+        status.textContent = "Scoring with GPT-2…";
+
+        try {
+          const resp = await fetch("/api/analyze", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ text }),
+          });
+          const payload = await resp.json();
+          if (!resp.ok) {
+            throw new Error(payload.error || `HTTP ${resp.status}`);
+          }
+
+          const pAi = payload.prediction.p_ai;
+          const label = payload.prediction.label;
+          const thr = payload.meta.threshold;
+          const model = payload.meta.gpt2_model;
+          const maxTok = payload.meta.gpt2_max_tokens;
+
+          document.getElementById("label").textContent = label === "AI" ? "Likely AI" : "Likely human";
+          document.getElementById("label").style.color = label === "AI" ? "var(--danger)" : "var(--ok)";
+          document.getElementById("prob").textContent = `P(AI) = ${pAi.toFixed(4)}  (threshold ${thr.toFixed(3)})`;
+          const scored = payload.meta.scored_token_count ?? payload.series.global_z_nll.length;
+          const full = payload.meta.full_token_count ?? scored;
+          const trunc = payload.meta.truncated ? "yes" : "no";
+          document.getElementById("meta").textContent =
+            `Scorer: ${model} · max_tokens=${maxTok} · scored_tokens=${scored} · full_tokens≈${full} · truncated=${trunc} · ` +
+            `train bundle seed=${payload.meta.bundle_meta?.seed ?? "?"} · train_n=${payload.meta.bundle_meta?.train_n ?? "?"}`;
+
+          const xs = payload.series.token_index;
+          const ys = payload.series.global_z_nll;
+          const xg = payload.series.angle_walk_x;
+          const yg = payload.series.angle_walk_y;
+
+          destroyChart(chartNll);
+          destroyChart(chartGeom);
+
+          const ctx1 = document.getElementById("chartNll").getContext("2d");
+          chartNll = new Chart(ctx1, {
+            type: "line",
+            data: {
+              labels: xs,
+              datasets: [
+                {
+                  label: "Global z NLL",
+                  data: ys,
+                  borderColor: "#74c0fc",
+                  backgroundColor: "rgba(116,192,252,0.15)",
+                  borderWidth: 2,
+                  pointRadius: 0,
+                  tension: 0.15,
+                },
+              ],
+            },
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              scales: {
+                x: { title: { display: true, text: "Token index" } },
+                y: { title: { display: true, text: "Global z score" } },
+              },
+            },
+          });
+
+          const ctx2 = document.getElementById("chartGeom").getContext("2d");
+          chartGeom = new Chart(ctx2, {
+            type: "line",
+            data: {
+              datasets: [
+                {
+                  label: "Angle walk",
+                  data: xg.map((x, i) => ({ x, y: yg[i] })),
+                  borderColor: "#69db7c",
+                  backgroundColor: "rgba(105,219,124,0.12)",
+                  borderWidth: 2,
+                  pointRadius: 0,
+                  tension: 0.05,
+                },
+              ],
+            },
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              scales: {
+                x: { type: "linear", title: { display: true, text: "x" } },
+                y: { type: "linear", title: { display: true, text: "y" } },
+              },
+            },
+          });
+
+          result.style.display = "grid";
+          charts.style.display = "grid";
+          status.textContent = "Done";
+        } catch (e) {
+          err.textContent = String(e && e.message ? e.message : e);
+          status.textContent = "Error";
+        } finally {
+          btn.disabled = false;
+        }
+      }
+
+      document.getElementById("run").addEventListener("click", runAnalyze);
+    </script>
+  </body>
+</html>

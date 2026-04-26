@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "description": "median_p + fd_box_angle_walk only; z-score using train mean/std; logistic on z-scored features",
+  "gpt2_model": "gpt2",
+  "gpt2_max_tokens": 1024,
+  "seed": 42,
+  "train_n": 6000,
+  "test_n": 1200,
+  "decision_threshold": 0.5,
+  "raw_train_stats": {
+    "median_p_mean": 0.18326660128610125,
+    "median_p_std": 0.3110590230490817,
+    "box_fd_mean": 0.8998641258576617,
+    "box_fd_std": 0.056201184808663554
+  },
+  "logistic": {
+    "feature_names": [
+      "z_median_p",
+      "z_fd_box_angle_walk"
+    ],
+    "mean": [
+      -2.8960630190274134e-16,
+      1.3042159944613256e-15
+    ],
+    "scale": [
+      1.0,
+      1.0000000000000002
+    ],
+    "weights": [
+      0.945532606267959,
+      -0.005318808628641434
+    ],
+    "bias": 0.10197381003611036
+  }
+}
